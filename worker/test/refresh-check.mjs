@@ -69,8 +69,12 @@ const k1 = kv();
 const r1 = replay();
 const run1 = await refresh({ KV: k1, MOVEBANK_USERNAME: "u", MOVEBANK_PASSWORD: "p" }, { featured, whitelist, now: NOW, fetchImpl: r1.fetchImpl, log: quiet });
 const s1 = run1.state;
-check("normal: requests match the recording", r1.calls === rec.calls.length, `${r1.calls} of ${rec.calls.length}`);
-// Every animal the featured data marks live has a fix in the recording (17 on 2026-09-29).
+// Tadas was the only featured animal in this study when the fixture was captured.
+const expectedCalls = rec.calls.filter((call) => new URL(call.url).searchParams.get("study_id") !== "1229945587");
+check("normal: requests match the recording for featured animals", r1.calls === expectedCalls.length, `${r1.calls} of ${expectedCalls.length}`);
+check("normal: Tadas is out of the rotation and refresh whitelist", !liveIds().includes("mb-1229945587-1229967013") &&
+  whitelist.studies.every((s) => s.studyId !== 1229945587));
+// Every animal the featured data marks live has a fix in the recording.
 const LIVE = featured.species.flatMap((sp) => sp.animals).filter((a) => a.live).length;
 check("normal: animals with a fix", Object.keys(s1.animals).length === LIVE, `${Object.keys(s1.animals).length} of ${LIVE}`);
 check("normal: one KV write", k1.writes === 1, `${k1.writes}`);

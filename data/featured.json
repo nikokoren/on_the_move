@@ -15,6 +15,7 @@
   },
   {
    "taxon": "Grus grus",
+   "excludeAnimals": ["mb-1229945587-1229967013"],
    "group": "Europe & Africa",
    "names": {
     "en": "Common Crane",

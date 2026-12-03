@@ -231,6 +231,16 @@ console.log(`multi select: ${forms.length} formats, ${parseBad.length} misparsed
       { now: new Date(date + "T12:00:00Z"), ...options });
     return { ...v, geo: v.geo ? JSON.parse(v.geo) : null };
   };
+  const roger = run("Roger", "2026-12-03");
+  assert.equal(roger.where, "Wintering in the USA, usually until about 12 May");
+  assert.equal(roger.status, "Usually here around 3 Dec. Last route from 2007");
+  assert.deepEqual(roger.geo.pos, [-102.58, 32.04]);
+  assert.deepEqual(roger.geo.past, [roger.geo.pos]);
+  assert.deepEqual(roger.geo.ahead[0], [-102.56, 31.99]);
+  assert.deepEqual(roger.geo.ahead.at(-1), [-109.1, 43.97]);
+  assert.equal(roger.geo.aheadBreaks, undefined);
+  console.log("ok   Roger: the Texas winter card shows the recorded northbound journey");
+
   const before = run("Astrid", "2026-09-06");
   const gap = run("Astrid", "2026-09-22");
   const after = run("Astrid", "2026-10-09", { lang: "de" });
@@ -278,22 +288,20 @@ console.log(`multi select: ${forms.length} formats, ${parseBad.length} misparsed
   assert.equal(JSON.parse(v.geo).pastBreaks, undefined);
   console.log("ok   Ian: the 2013–2014 route continues across New Year");
 }
-// Late departure (seen on the owner's device 2026-09-30): the crane's live fix of
-// 29 Sep in Lithuania, a day after last year's route had moved to Poland. The leg
-// must follow the fix: still in Lithuania, one line ahead to Poland, none back.
+// Replay a late departure with Candrat's recorded winter position on the first
+// day of his usual summer stay. The leg must follow the fix, still in Israel.
 {
-  const f = JSON.parse(JSON.stringify(data));
-  // Only the live crane, whatever animal's turn it is (animals take turns since 2026-10-01).
-  const cranes = f.species.find((sp) => sp.taxon === "Grus grus");
-  cranes.animals = cranes.animals.slice(0, 1);
-  const crane = cranes.animals[0];
-  crane.lastFix = "2026-09-29"; crane.lastPosition = [24.95, 55.15];
-  const v = buildFull(f, { species: "Grus grus", lang: "en", now: new Date("2026-09-30T08:00:00Z") });
+  const species = data.species.find((sp) => sp.taxon === "Grus grus");
+  const candrat = species.animals.find((a) => a.name === "Candrat");
+  const winter = candrat.stays.find((stay) => data.places[stay[4]].en === "Israel");
+  const crane = { ...candrat, live: true, lastFix: "2026-04-06", lastPosition: candrat.track[winter[1]].slice(0, 2) };
+  const f = { ...data, species: [{ ...species, animals: [crane] }] };
+  const v = buildFull(f, { species: "Grus grus", lang: "en", now: new Date("2026-04-06T12:00:00Z") });
   const g = JSON.parse(v.geo);
   const back = g.past.some((p) => km(p, g.pos) > 250);
-  const ok = / in Lithuania/.test(v.where) && /Poland/.test(v.toward) && !back;
+  const ok = / in Israel/.test(v.where) && /Russia/.test(v.toward) && !back;
   if (!ok) fails++;
-  console.log(`late departure (crane, fix 29 Sep in Lithuania): "${v.where}" | "${v.toward}" | past line reaches ${back ? "Poland (wrong)" : "only Lithuania"} -> ${ok ? "ok" : "FAIL"}`);
+  console.log(`late departure (Candrat, fix in Israel): "${v.where}" | "${v.toward}" | past line reaches ${back ? "outside winter range" : "only winter range"} -> ${ok ? "ok" : "FAIL"}`);
 }
 // Place names (owner, 2026-09-30): every place in the data has a curated entry
 // with its "in" form in both languages (src/places.js).
