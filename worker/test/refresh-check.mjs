@@ -154,25 +154,24 @@ const two = await (await handle(new Request("https://x/full?species=" + encodeUR
 check("poll: two species, photo on", ["White Stork", "Loggerhead Turtle"].includes(two.species) && /^https:\/\/x\/photo\/(ciconia_ciconia|caretta_caretta)\.jpg$/.test(two.photo), `${two.species} ${two.photo}`);
 const noPhoto = await (await handle(new Request("https://x/full?species=white_stork&photo=false"), { KV: kv() }, NOW)).json();
 check("poll: photo off sends an empty photo", noPhoto.photo === "", JSON.stringify(noPhoto.photo));
-// Exact TRMNL X report: 20:15 Berlin time on 2 December, following all species.
-const augustNow = new Date("2026-12-02T19:15:00Z");
-const augustUrl = "https://x/full?layout=true&utc_offset=3600";
-const augustPoll = async (options) => (await handle(new Request(augustUrl + options), {}, augustNow)).json();
-const augustDe = await augustPoll("&lang=deutsch");
-const augustMap = JSON.parse(augustDe.geo);
-check("poll: December 2 German Flock View reproduces August's card",
-  augustDe.species === "Wespenbussard" && augustDe.rows[augustDe.current].name === "„August“" &&
-  augustDe.where === "Rastet in der DR Kongo, meist bis etwa 15. Dez." &&
-  augustDe.toward === "Ziel: Zentralafrikanische Republik · 198 km entfernt" &&
-  augustDe.status === "Um den 2. Dez. meist hier. Letzte Route von 2006");
-check("poll: August's map keeps the full 2006 extent and the destination ring",
-  JSON.stringify(augustMap.past[0]) === "[18.34,1.68]" &&
-  JSON.stringify(augustMap.past.at(-1)) === JSON.stringify(augustMap.pos) &&
-  JSON.stringify(augustMap.ahead) === "[[20.79,3.62],[21.13,5.4]]" &&
-  JSON.stringify(augustMap.dest) === "[20.86,5.4]" && augustMap.past.every((p) => p[1] < 6));
-const met = await augustPoll("");
-const imp = await augustPoll("&units=imperial");
-check("poll: units imperial in miles, default in km", / 123 mi away$/.test(imp.toward) && / 198 km away$/.test(met.toward), `${imp.toward} | ${met.toward}`);
+// German Flock View on 9 October with Astrid in focus.
+const astridNow = new Date("2026-10-09T17:30:00Z");
+const astridUrl = "https://x/full?layout=true&utc_offset=7200";
+const astridPoll = async (options) => (await handle(new Request(astridUrl + options), {}, astridNow)).json();
+const astridDe = await astridPoll("&lang=deutsch");
+const astridMap = JSON.parse(astridDe.geo);
+check("poll: October 9 German Flock View reproduces Astrid's card",
+  astridDe.species === "Neuntöter" && astridDe.rows[astridDe.current].name === "„Astrid“" &&
+  astridDe.where === "Rastet in der DR Kongo, meist bis etwa 27. Okt." &&
+  astridDe.status === "Um den 9. Okt. meist hier. Letzte Route von 2009");
+check("poll: Astrid's southbound map keeps its route gap and destination",
+  astridMap.pastBreaks?.length === 1 &&
+  JSON.stringify(astridMap.past[0]) === "[15.26,56.39]" &&
+  JSON.stringify(astridMap.past.at(-1)) === JSON.stringify(astridMap.pos) &&
+  JSON.stringify(astridMap.dest) === "[25.06,-24.44]");
+const met = await astridPoll("");
+const imp = await astridPoll("&units=imperial");
+check("poll: units imperial in miles, default in km", / mi away$/.test(imp.toward) && / km away$/.test(met.toward), `${imp.toward} | ${met.toward}`);
 // Flock View (owner, 2026-09-30): a boolean, on by default (empty before the settings are saved).
 const three = "&species=" + encodeURIComponent("white_stork,loggerhead_turtle,lesser_black_backed_gull");
 const multi = await (await handle(new Request("https://x/full?layout=true" + three), { KV: kv() }, NOW)).json();

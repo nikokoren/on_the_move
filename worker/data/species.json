@@ -1,6 +1,6 @@
 {
  "about": "Species table (R8) for the 12 featured species (F1). Names: pipeline/species_curated.json; facts: pipeline/facts_reviewed.json (decision R8f), sources verified by pipeline/verify_sources.py. Windows and regions: computed by pipeline/build_species.py from the tracked animals listed under 'tracked' (citations in data/catalog.json). Dates are MM-DD; 'from'/'to' span the middle half of the animals. Re-run before relying on the numbers.",
- "built": "2026-11-23",
+ "built": "2026-12-03",
  "centralEuropeBox": [
   45,
   56,
@@ -1368,19 +1368,19 @@
     ]
    },
    "tracked": {
-    "animals": 5,
+    "animals": 4,
     "migrated": 2,
     "centralEuropeSummer": 1,
     "studies": [
      {
-      "id": "49904341",
-      "animals": 3,
-      "name": "European Honey-Buzzard, Southern Sweden"
-     },
-     {
       "id": "186178781",
       "animals": 2,
       "name": "Raptors NABU Moessingen public"
+     },
+     {
+      "id": "49904341",
+      "animals": 2,
+      "name": "European Honey-Buzzard, Southern Sweden"
      }
     ]
    }

@@ -299,7 +299,8 @@ def main():
         # into the frame's corner, in open water).
         near180 = lambda tab: any(t and abs(t[1]) > 170 for t in tab)
         cands.sort(key=lambda c: (not c[0]["live"], near180(c[1]), max(c[3]) < (1000 if min_journey == MIN_JOURNEY_KM else 3 * min_journey), -c[0]["doyCovered"], name_of(c[0]) == "", c[0]["id"]))
-        chosen = cands[:BACKUPS + 1]
+        excluded = set(sp.get("excludeAnimals", []))
+        chosen = [candidate for candidate in cands[:BACKUPS + 1] if candidate[0]["id"] not in excluded]
         # Names and the species facts from the species table's sources (R8,
         # pipeline/species_curated.json), not the provisional GBIF names.
         c = curated[taxon]
@@ -348,7 +349,8 @@ def main():
             stats["live"] += a["live"]
         out["species"].append(entry)
         stats["species"] += 1
-    unused = set(given) - {a["id"] for e in out["species"] for a in e["animals"]}
+    excluded = {aid for sp in featured for aid in sp.get("excludeAnimals", [])}
+    unused = set(given) - excluded - {a["id"] for e in out["species"] for a in e["animals"]}
     if unused:
         raise SystemExit(f"names for animals no longer featured: {sorted(unused)}")
     os.makedirs(os.path.join(ROOT, "worker", "data"), exist_ok=True)

@@ -191,29 +191,12 @@ console.log(`multi select: ${forms.length} formats, ${parseBad.length} misparsed
   console.log(`multi view: ${slots} slots, ${bad} bad row sets, ${emptyRows} rows without place or when, ${Object.keys(turns).length} of ${available} in-season species shown in full, ` +
     `largest payload ${maxB} bytes; one species or single layout sends rows: ${"rows" in one || "rows" in single}; layout param ${lp.length} wrong`);
 }
-// The winter card keeps August's arrival route even when the last-position
-// estimate has moved into 2007. The incomplete 2005 trip ends in Europe.
 {
   const species = data.species.find((s) => s.taxon === "Pernis apivorus");
-  const august = species.animals.find((a) => a.name === "August");
-  const fixture = { ...data, species: [{ ...species, animals: [august] }] };
-  const run = (date) => buildFull(fixture, { now: new Date(date + "T12:00:00Z") });
-  const early = run("2026-09-02");
-  const earlyMap = JSON.parse(early.geo);
-  assert.match(early.status, /2005$/);
-  assert.deepEqual(earlyMap.ahead.at(-1), [8.12, 53.14]);
-  const arrival = run("2026-12-15");
-  const winter = run("2027-01-03");
-  for (const card of [arrival, winter]) {
-    const g = JSON.parse(card.geo);
-    assert.match(card.status, /2006$/);
-    assert.deepEqual(g.past[0], [18.34, 1.68]);
-    assert.deepEqual(g.past.at(-1), [21.13, 5.4]);
-    assert.deepEqual(g.ahead, [g.pos]);
-    assert.equal(g.dest, null);
-    assert.equal(card.toward, "");
-  }
-  console.log("ok   August: 2005 and 2006 routes stay separate; the winter card keeps the completed 2006 route");
+  assert.ok(species.animals.every((a) => a.id !== "mb-49904341-49905918"));
+  assert.ok(species.animals.some((a) => a.name === "Ernst"));
+  assert.ok(species.animals.some((a) => a.name === "Nikolai"));
+  console.log("ok   European honey buzzard: August is out of the rotation");
 }
 {
   const species = data.species.find((s) => s.taxon === "Cathartes aura");
@@ -257,7 +240,10 @@ console.log(`multi select: ${forms.length} formats, ${parseBad.length} misparsed
   for (const card of [before, gap, after, winter]) {
     assert.deepEqual(card.geo.past[0], [15.26, 56.39]);
     assert.deepEqual(card.geo.ahead.at(-1), [25.06, -24.44]);
+    assert.deepEqual(card.geo.gaps.lines, [[[24.46, 49.1], [27.61, -1.08]]]);
   }
+  assert.equal(after.geo.gaps.label, "Aufzeichnungslücke");
+  assert.equal(run("Edgar", "2026-03-20").geo.gaps, undefined);
   assert.ok(before.geo.aheadBreaks.length && after.geo.pastBreaks.length);
   assert.deepEqual(gap.geo.pos, [24.46, 49.1]);
   assert.deepEqual(winter.geo.ahead, [winter.geo.pos]);

@@ -171,7 +171,12 @@ function referenceRoute(id, local) {
   const label = lastYear === firstYear ? String(firstYear) : `${firstYear}–${lastYear}`;
   const age = point ? (Date.parse(date) - Date.parse(point.day)) / 86400000 : Infinity;
   const destination = journey.arrived ? journey.segments.at(-1).at(-1).slice(1) : null;
-  return { point, age, inSeason: date <= journey.end, destination, past, future, label };
+  // Only editorially selected journeys can have connectors. Keep them out
+  // of the route lines so the map can distinguish them from recorded travel.
+  const gaps = journey.segments.slice(1).map((segment, i) => [
+    journey.segments[i].at(-1).slice(1), segment[0].slice(1),
+  ]);
+  return { point, age, inSeason: date <= journey.end, destination, past, future, label, gaps };
 }
 
 function thin(pts, max) {
@@ -484,6 +489,7 @@ function animalView(data, sp, a, t, lang, now, local, turn, lookBack = 0, units 
       ahead: future.line,
       pastBreaks: past.breaks,
       aheadBreaks: future.breaks,
+      gaps: reference?.gaps.length ? { label: t.routeGap, lines: reference.gaps.map((gap) => unwrap(gap, ref)) } : undefined,
       replayPos: live && reference?.point ? unwrap([reference.point.position], ref)[0] : undefined,
       dest: dest ? unwrap([dest], ref)[0] : null,
       // Short annual journeys (elk, mule deer) bring their own zoom, like the
