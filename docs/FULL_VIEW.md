@@ -166,14 +166,14 @@ Open from this round:
 
 ## Migration journey display (2026-12-02)
 
-The annual Worker draws the available journey between seasonal ranges, through intermediate stops. At the destination it keeps the completed route and drops the onward line and destination callout. The day-of-year table can contain entries from different years. The Worker selects one historical journey, allows its year to roll over at New Year, and passes optional `pastBreaks` and `aheadBreaks` indices for gaps in the coordinate arrays. The Shared template fits the route and position at an integer zoom. The seasonal zebra and turtle views use their existing dated, privacy-filtered windows.
+The annual Worker draws the available journey between seasonal ranges, through intermediate stops. At the destination it keeps the completed route and drops the onward line and destination callout. The day-of-year table can contain entries from different years. The Worker selects one historical journey, allows its year to roll over at New Year, and passes optional `pastBreaks` and `aheadBreaks` indices for gaps in the coordinate arrays. The Shared template centers on the animal with the original integer zoom. The animal's zoom setting takes precedence over the layout's default. The seasonal zebra and turtle views use their existing dated, privacy-filtered windows.
 
 August's 2 December 2026 German Flock View previously began its solid line at the 22 November stop. The Worker had classified that stop and the December winter range as the two homes. The 2006 table actually covers 4 September in the Republic of the Congo through the estimated 15 December arrival in the Central African Republic. Of 103 daily positions in that interval, 11 are source fix days, one is interpolated, and 91 are stationary holds. The first subsequent destination fix is 30 December. The European departure fragment is from 2005 and ends in Germany on 3 September. The bundled 2006 points do not establish the route from Europe, so the two fragments stay separate.
 
 Run `npm run check` in `worker/` and reproduce the render from `template/`.
 
 ```sh
-NODE_USE_ENV_PROXY=1 OTM_LAYOUT=multi OTM_SLOTS=1 OTM_START_SLOT=77 OTM_DAY=2026-12-02 OTM_LANG=de OTM_SCREENS=screen--v2 node render-check.mjs /tmp/otm-august
+NODE_USE_ENV_PROXY=1 OTM_LAYOUT=multi OTM_SLOTS=1 OTM_START_SLOT=51 OTM_DAY=2026-08-16 OTM_LANG=de OTM_SCREENS=screen--v2 node render-check.mjs /tmp/otm-astrid
 ```
 
 ### Pinned journeys pilot (2026-12-03)
@@ -182,4 +182,8 @@ The Worker uses a fixed seasonal reference for Astrid, Ernest, Roberta, Hugger, 
 
 The viewer's local calendar date selects the reference and the day along it. A gap uses the existing rotation and look-back rules. The map keeps the completed line after arrival. If a partial reference ends, the usual annual position returns and the route stays pinned. A fresh live fix uses the solid marker while the reference position uses a small ring. Hattie's published journey windows are handled by the existing seasonal path.
 
+Dashed connectors join successive fragments of the same pinned journey. The map labels the connector as a recording gap. On an individual Full card, the floating arrow points toward a destination outside the frame. The Flock View shows the destination in the expanded row.
+
 Run `npm run check` in `worker/` to recheck the route choices, stamps, refresh and seasonal cases. Review the TRMNL Shared tab alongside the Worker release. Merging Worker changes to `main` triggers the deployment workflow.
+
+August was removed from the featured rotation on 3 December 2026. The retained European departure is from 2005 and the following African section is from 2006. The European honey buzzard option now shows Ernst and Nikolai. The original study records remain in the catalog.

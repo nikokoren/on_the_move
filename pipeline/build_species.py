@@ -84,7 +84,8 @@ def main():
     out = []
     for f in featured:
         taxon = f["taxon"]
-        animals = [a for a in cat["animals"] if a["taxon"] == taxon]
+        excluded = set(f.get("excludeAnimals", []))
+        animals = [a for a in cat["animals"] if a["taxon"] == taxon and a["id"] not in excluded]
         tabs = {a["id"]: tables[a["id"]] for a in animals}
         allw, summer, winter = windows(list(tabs.values()))
         la0, la1, lo0, lo1 = CENTRAL_EUROPE

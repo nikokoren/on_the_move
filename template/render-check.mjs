@@ -181,14 +181,15 @@ for (const view of VIEWS) for (const screen of SCREENS) for (const [taxon, lang,
     const drawn = maps.filter((n) => n._otmMap && n._otmMap.getLayer("trmnl-dot-animal")).length;
     const missingReplayDot = maps.filter((n) =>
       JSON.parse(n.getAttribute("data-geo")).replayPos && !n._otmMap?.getLayer("trmnl-dot-reference")).length;
-    const offMap = maps.reduce((count, n) => {
-      if (!n._otmMap) return count;
-      const { past, ahead, pos, replayPos } = JSON.parse(n.getAttribute("data-geo"));
-      return count + [pos, ...past, ...ahead, ...(replayPos ? [replayPos] : [])].filter((point) => {
-        const { x, y } = n._otmMap.project(point);
-        return x < 0 || y < 0 || x > n.clientWidth || y > n.clientHeight;
-      }).length;
-    }, 0);
+    const missingGap = maps.filter((n) => JSON.parse(n.getAttribute("data-geo")).gaps &&
+      (!n._otmMap?.getPaintProperty("otm-gaps", "line-dasharray") || !n.querySelector("[data-otm-gap-label]"))).length;
+    const wrongZoom = maps.flatMap((n) => {
+      if (!n._otmMap) return [];
+      const { zoom } = JSON.parse(n.getAttribute("data-geo"));
+      const expected = Math.round(Number(zoom) || Number(n.getAttribute("data-otm-zoom")) || 3);
+      const actual = n._otmMap.getZoom();
+      return Math.abs(actual - expected) < 0.001 ? [] : [`${actual} instead of ${expected}`];
+    });
     const waiting = [...viewEl.querySelectorAll("[data-otm-waiting]")].filter(shown).length;
     // Every word on screen must be whole: no text clipped by the view or by its list.
     // Framework map labels sit underneath the opaque recipe cards; their
@@ -257,7 +258,7 @@ for (const view of VIEWS) for (const screen of SCREENS) for (const [taxon, lang,
       others.forEach((o) => { const b = r(o); if (!(b.right <= G.left || b.left >= G.right || b.bottom <= G.top || b.top >= G.bottom)) globeHits.push(`overlaps ${(o.getAttribute("data-otm-box") !== null ? "text box" : (o.textContent || o.className).trim().slice(0, 20))}`); });
     });
     return {
-      maps: maps.length, drawn, missingReplayDot, offMap, waiting, clipped, collide, listOver, overBy, multiShown, current, pageBad, shownRows, colsUsed,
+      maps: maps.length, drawn, missingReplayDot, missingGap, wrongZoom, waiting, clipped, collide, listOver, overBy, multiShown, current, pageBad, shownRows, colsUsed,
       pillNeeded, pillShown, globeWanted, globeShown: globes.length, globeHits,
       size: `${Math.round(vr.width)}x${Math.round(vr.height)}`,
       zoom: maps[0] && maps[0]._otmMap ? +maps[0]._otmMap.getZoom().toFixed(2) : null
@@ -281,7 +282,8 @@ for (const r of rows) {
   const why = [];
   if ((r.state === "ok" && !r.maps) || r.drawn !== r.maps) why.push(`drawn ${r.drawn}/${r.maps}`);
   if (r.missingReplayDot) why.push(`missing ${r.missingReplayDot} reference markers`);
-  if (r.offMap) why.push(`${r.offMap} route points outside the map`);
+  if (r.missingGap) why.push(`missing ${r.missingGap} dashed gap lines or labels`);
+  if (r.wrongZoom.length) why.push(`unexpected zoom ${r.wrongZoom.join(", ")}`);
   // One map on screen, or the quadrant's two cards: never a hidden block showing too.
   const mapsWanted = r.state === "ok" ? (r.multiWanted && r.view === "quadrant" ? 2 : 1) : 0;
   if (r.maps !== mapsWanted) why.push(`${r.maps} maps on screen, wanted ${mapsWanted}`);
@@ -299,7 +301,7 @@ for (const r of rows) {
   if (r.errors) why.push(`${r.errors} page errors`);
   if (!r.messageVisible) why.push("message or selection guidance missing");
   if (why.length) bad++;
-  console.log(`${why.length ? "FAIL" : "ok  "} ${r.view.padEnd(15)} ${r.screen.replace(/screen--/g, "").padEnd(12)} ${r.size.padEnd(9)} ${r.taxon.padEnd(30)} ${r.lang} ${r.day} ${String(r.kind).padEnd(5)} maps ${r.maps} pill ${r.pillNeeded ? "needed" : "-"}${r.globeShown ? " globe" : ""}${r.shownRows ? ` rows ${r.shownRows}/${r.colsUsed}col` : ""}${why.length ? "  " + why.join("; ") : ""}`);
+  console.log(`${why.length ? "FAIL" : "ok  "} ${r.view.padEnd(15)} ${r.screen.replace(/screen--/g, "").padEnd(12)} ${r.size.padEnd(9)} ${r.taxon.padEnd(30)} ${r.lang} ${r.day} ${String(r.kind).padEnd(5)} maps ${r.maps} zoom ${r.zoom} pill ${r.pillNeeded ? "needed" : "-"}${r.globeShown ? " globe" : ""}${r.shownRows ? ` rows ${r.shownRows}/${r.colsUsed}col` : ""}${why.length ? "  " + why.join("; ") : ""}`);
 }
 console.log(`\n${rows.length} cases, ${bad} failed. PNGs in ${OUT}`);
 process.exit(bad ? 1 : 0);

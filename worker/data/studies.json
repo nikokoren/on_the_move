@@ -159,24 +159,6 @@
    ]
   },
   {
-   "studyId": 49904341,
-   "licenseType": "CC_0",
-   "licenseTermsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "citation": "Strandberg, R., Klaassen, R.H.G., Hake, M., Olofsson, P. & Alerstam, T. 2009. Converging migration routes of Eurasian hobbies Falco subbuteo crossing the African equatorial rain forest. Proceedings of the Royal Society B 276:727-733; Strandberg, R., Klaassen, R.H.G., Olofsson, P., Hake, M. & Alerstam, T. 2009. Daily travel schedules of adult Eurasian Hobbies Falco subbuteo – variability in flight hours and migration speed along the route. Ardea 97:287-295",
-   "citationShort": "Data: Movebank, Thomas Alerstam, CC0",
-   "ownerContact": "Thomas Alerstam",
-   "dateAccepted": "2026-09-28",
-   "animals": [
-    {
-     "individualId": 49905918,
-     "displayName": {
-      "en": "European Honey Buzzard 49905918",
-      "de": "Wespenbussard 49905918"
-     }
-    }
-   ]
-  },
-  {
    "studyId": 173641633,
    "licenseType": "CC_BY",
    "licenseTermsHash": "a012d9be9f3af003a4460d045aad52a6e128b97e94bac2b4dc1675a15bb39d35",

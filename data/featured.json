@@ -26,12 +26,13 @@
   },
   {
    "taxon": "Pernis apivorus",
+   "excludeAnimals": ["mb-49904341-49905918"],
    "group": "Europe & Africa",
    "names": {
     "en": "European Honey Buzzard",
     "de": "Wespenbussard"
    },
-   "animals": 5,
+   "animals": 4,
    "live": 1,
    "iucn": "LC"
   },

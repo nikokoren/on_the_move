@@ -357,29 +357,16 @@ THIS SOFTWARE.
       // translation would otherwise end the string and the script with it.
       var towardEl = scope.querySelector("[data-otm-toward]");
       var toward = node.hasAttribute("data-otm-with-pill") && towardEl ? towardEl.textContent : "";
-      // Fallback for a position without a route. The fit below keeps the
-      // framework's integer zoom and pixel-aligned center for 1- and 2-bit maps.
+      // Use the animal's zoom or the layout default. Integer zoom keeps the
+      // framework's dither patterns aligned to the device pixels.
       var zoom = Number(GEO.zoom) || Number(node.getAttribute("data-otm-zoom")) || 3;
       var small = node.hasAttribute("data-otm-small");
-      var points = [GEO.pos].concat(GEO.past, GEO.ahead);
-      if (GEO.replayPos) { points.push(GEO.replayPos); }
-      var hasExtent = points.some(function (p) { return p[0] !== GEO.pos[0] || p[1] !== GEO.pos[1]; });
       var watchRan = false, anyMarks = false;
 
       TRMNLMaps.watch(el, function () {
         watchRan = true;
         // "outline" (owner, 2026-09-29): the leanest framework preset with water.
         var map = new maplibregl.Map(TRMNLMaps.options({ el: el, preset: "outline", center: GEO.pos, zoom: zoom }));
-        if (hasExtent && TRMNLMaps.fit) {
-          var pad = TRMNLPaint.px(small ? 12 : 20, { el: el });
-          var box = node.querySelector("[data-otm-box]");
-          var stamp = node.querySelector("[data-otm-stamp]");
-          TRMNLMaps.fit(map, points, {
-            padding: { left: pad, right: pad, top: pad + (stamp ? stamp.offsetHeight : 0),
-              bottom: pad + (box ? box.offsetHeight : 0) },
-            maxZoom: Number(GEO.zoom) || 5
-          });
-        }
         node._otmMap = map;
         window.__otmMaps.push(map);
         var drewLayers = false, drewMarks = false;
@@ -394,6 +381,23 @@ THIS SOFTWARE.
           var style = map.getStyle();
           if (!style || !style.layers || !style.layers.length) { return; }
           drewLayers = true;
+          if (GEO.gaps) {
+            var gapInk = TRMNLMaps.series(0, 2, { el: el }).ink;
+            map.addSource("otm-gaps", { type: "geojson", data: {
+              type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: GEO.gaps.lines }
+            } });
+            map.addLayer({ id: "otm-gaps", type: "line", source: "otm-gaps", paint: {
+              "line-color": gapInk, "line-width": TRMNLPaint.px(small ? 1 : 2, { el: el }), "line-dasharray": [4, 3]
+            } });
+            var stamp = node.querySelector("[data-otm-stamp]");
+            if (stamp && !stamp.querySelector("[data-otm-gap-label]")) {
+              var note = document.createElement("span");
+              note.setAttribute("data-otm-gap-label", "");
+              note.className = "block label label--small";
+              note.textContent = "– – " + GEO.gaps.label;
+              stamp.appendChild(note);
+            }
+          }
           function drawRoute(line, breaks, id, width) {
             var start = 0;
             (breaks || []).concat(line.length).forEach(function (end, i) {
