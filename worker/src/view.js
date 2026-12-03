@@ -3,6 +3,7 @@
 
 import { STRINGS, fill } from "./strings.js";
 import { PLACES } from "./places.js";
+import REFERENCE_JOURNEYS from "../data/reference-journeys.json" with { type: "json" };
 
 export const LIVE_DAYS = 14;
 // A live fix this far from the stay its date implies, and within it of the previous
@@ -92,9 +93,6 @@ export function legAt(stays, d) {
   return { staying: false, prev, here: null, next };
 }
 
-// The two longest stays are the animal's home ranges (summer and winter); any
-// other stay is a stopover on the way. Seen 2026-09-29 on a device: a crane
-// resting four weeks south of Volgograd was shown as if it lived there.
 // The home stay that holds 15 January, or else the one whose middle lies nearest to it.
 function isWinterHome(homes, stay) {
   const JAN15 = 14;
@@ -106,18 +104,74 @@ function isWinterHome(homes, stay) {
 function homeStays(stays) {
   if (stays.length <= 2) return stays;
   const len = (s) => (s[1] - s[0] + 366) % 366 + 1;
-  const top = [...stays].sort((a, b) => len(b) - len(a)).slice(0, 2);
-  return stays.filter((s) => top.includes(s));
+  const [longest, second, ...rest] = [...stays].sort((a, b) => len(b) - len(a));
+  // Two long stays can be in the same seasonal range. Prefer a stay in a
+  // different latitude band when it exists (e.g. August's short stay in Denmark).
+  const latGap = (a, b) => Math.abs(Math.abs(a[3]) - Math.abs(b[3]));
+  const other = latGap(longest, second) < SEASON_DEG
+    ? rest.find((s) => latGap(s, longest) >= SEASON_DEG && latGap(s, second) >= SEASON_DEG) || second
+    : second;
+  return stays.filter((s) => s === longest || s === other);
 }
 
-// Track points from day a to day b on the circular year, skipping unknown days.
-function slice(track, a, b) {
-  const out = [];
-  for (let k = 0, d = a; k < 367; k++, d = (d + 1) % 366) {
-    if (track[d]) out.push([track[d][0], track[d][1]]);
-    if (d === b) break;
+// The annual table takes the latest available point for each day. Select one
+// historical journey before splitting its lines, and never bridge missing days
+// or stitch together separate years. A journey may cross New Year's Day.
+function recordedRoute(track, start, end, split) {
+  const days = Array.from({ length: ahead(start, end) + 1 }, (_, i) => track[(start + i) % 366]);
+  const pivot = ahead(start, split);
+  let anchor = pivot;
+  while (anchor > 0 && !days[anchor]) anchor--;
+  if (!days[anchor]) anchor = days.findIndex(Boolean);
+  if (anchor < 0) return { past: [], future: [], label: null };
+  const year = days[anchor][2] - Math.floor((start + anchor) / 366);
+  const past = [], future = [], years = new Set();
+  for (let i = 0; i < days.length; i++) {
+    const point = days[i];
+    const expectedYear = year + Math.floor((start + i) / 366);
+    if (!point || point[2] !== expectedYear) {
+      // The 366th slot can contain a different year's leap-day table entry.
+      // In a non-leap source year, 31 December already occupied slot 364.
+      if ((start + i) % 366 === 365 && new Date(Date.UTC(expectedYear, 0, 366)).getUTCFullYear() !== expectedYear) continue;
+      if (past.at(-1)) past.push(null);
+      if (future.at(-1)) future.push(null);
+      continue;
+    }
+    if (i <= pivot) past.push(point);
+    if (i >= pivot) future.push(point);
+    years.add(point[2]);
   }
-  return out;
+  return { past, future, label: [...years].join("–") };
+}
+
+// Choose the most recent season start by month and day, then map the viewer's
+// date onto that one recorded journey. The stored segments already omit gaps.
+function referenceRoute(id, local) {
+  const journeys = REFERENCE_JOURNEYS[id];
+  if (!journeys) return null;
+  const monthDay = local.toISOString().slice(5, 10);
+  const journey = journeys.findLast((j) => j.start.slice(5) <= monthDay) || journeys.at(-1);
+  const firstYear = Number(journey.start.slice(0, 4));
+  const year = firstYear + Number(monthDay < journey.start.slice(5));
+  const date = `${year}-${monthDay}`;
+  const past = [], future = [];
+  let point = null;
+  for (const segment of journey.segments) {
+    if (past.at(-1)) past.push(null);
+    if (future.at(-1)) future.push(null);
+    for (const [day, lng, lat] of segment) {
+      if (day <= date) {
+        point = { day, position: [lng, lat] };
+        past.push(point.position);
+      }
+      if (day >= date) future.push([lng, lat]);
+    }
+  }
+  const lastYear = Number(journey.end.slice(0, 4));
+  const label = lastYear === firstYear ? String(firstYear) : `${firstYear}–${lastYear}`;
+  const age = point ? (Date.parse(date) - Date.parse(point.day)) / 86400000 : Infinity;
+  const destination = journey.arrived ? journey.segments.at(-1).at(-1).slice(1) : null;
+  return { point, age, inSeason: date <= journey.end, destination, past, future, label };
 }
 
 function thin(pts, max) {
@@ -138,6 +192,32 @@ function unwrap(pts, ref) {
     last = x;
     return [Math.round(x * 100) / 100, Math.round(lat * 100) / 100];
   });
+}
+
+// Keep segment endpoints when thinning so the map still frames the route and
+// cannot draw a shortcut across a gap. Break indices refer to the flat line.
+function mapLine(points, here, reverse = false) {
+  const segments = [];
+  let segment = null;
+  for (const point of points) {
+    if (!point) { segment = null; continue; }
+    if (!segment) { segment = []; segments.push(segment); }
+    const last = segment.at(-1);
+    if (!last || point[0] !== last[0] || point[1] !== last[1]) segment.push(point);
+  }
+  const interiors = segments.reduce((n, s) => n + Math.max(0, s.length - 2), 0);
+  const budget = Math.max(0, MAX_LINE_POINTS - segments.reduce((n, s) => n + Math.min(2, s.length), 0));
+  let seen = 0, kept = 0;
+  const line = [], breaks = [];
+  for (const s of segments) {
+    seen += Math.max(0, s.length - 2);
+    const next = interiors > budget ? Math.round(seen * budget / interiors) : seen;
+    const coords = thin(s, Math.min(2, s.length) + next - kept);
+    kept = next;
+    if (line.length) breaks.push(line.length);
+    line.push(...(reverse ? unwrap(coords.reverse(), here[0]).reverse() : unwrap(coords, here[0])));
+  }
+  return { line: line.length ? line : [unwrap([here], here[0])[0]], breaks: breaks.length ? breaks : undefined };
 }
 
 // Days of the year not inside any stay: the time it spends travelling.
@@ -277,7 +357,7 @@ function seasonalMessage(pool, t, lang, local) {
 }
 
 // One animal on one day. Returns null when this animal has no position today.
-function animalView(data, sp, a, t, lang, now, localDoy, turn, lookBack = 0, units = "metric", withFact = true) {
+function animalView(data, sp, a, t, lang, now, local, turn, lookBack = 0, units = "metric", withFact = true) {
   const places = data.places;
   // Short forms where the source name is long ("USA", "Pazifik"), and the "in"
   // form for sentences ("im Sudan"); src/places.js (owner, 2026-09-30).
@@ -290,16 +370,25 @@ function animalView(data, sp, a, t, lang, now, localDoy, turn, lookBack = 0, uni
   const age = lastFix ? (now - lastFix) / 86400000 : Infinity;
   const live = a.live && age >= -1 && age <= LIVE_DAYS;
 
-  // Live: the last fix, and its own day for the legs. Otherwise the viewer's day.
-  let d = live ? doyOf(lastFix) : localDoy;
+  const reference = referenceRoute(a.id, local);
+  const replay = !live && reference?.inSeason;
+  if (replay && (!reference.point || reference.age > lookBack)) return null;
+  // Use the last fix's day for a live card and the replayed day for a pinned
+  // journey. A historical gap still gives another animal the normal first turn.
+  const replayDate = replay ? new Date(reference.point.day + "T12:00:00Z") : null;
+  const positionDate = replay ? new Date(local.getTime() - reference.age * 86400000) : local;
+  let d = doyOf(live ? lastFix : positionDate);
   // With lookBack, a day without a position falls back to the last known day
   // before it, and says so (owner, 2026-09-29: the shrikes' tracks are blank
   // around the spring equinox; better their last position than none).
-  let back = 0;
-  while (!live && !a.track[d] && back < lookBack) { d = (d - 1 + 366) % 366; back++; }
-  const here = live ? a.lastPosition : a.track[d] && [a.track[d][0], a.track[d][1]];
+  let back = replay ? reference.age : 0;
+  while (!live && !replay && !a.track[d] && back < lookBack) { d = (d - 1 + 366) % 366; back++; }
+  const annualPosition = a.track[d]?.slice(0, 2);
+  if (!live && !replay && !annualPosition) return null;
+  const here = live ? a.lastPosition
+    : replay || reference?.destination ? reference.point.position
+    : annualPosition;
   if (!here) return null;
-  const year = a.track[d] ? a.track[d][2] : null;
   // Legs run from home range to home range; a stopover on the way is part of the leg.
   const homes = homeStays(a.stays);
   let leg = legAt(homes, d);
@@ -315,28 +404,35 @@ function animalView(data, sp, a, t, lang, now, localDoy, turn, lookBack = 0, uni
   }
   const stop = leg.staying ? null : a.stays.find((s) => !homes.includes(s) && within(d, s[0], s[1]));
 
-  // At home the line starts where the stay began: the journey that brought it
-  // there is over (seen on a device: a turkey vulture in summer still trailing
-  // its spring flight from Mexico).
-  const past = late ? slice(a.track, leg.here[0], leg.here[1]) : slice(a.track, leg.staying ? leg.here[0] : leg.prev ? leg.prev[1] : d, d);
-  const future = slice(a.track, d, leg.next ? leg.next[0] : d);
-  if (live) { past.push(here); future.unshift(here); }
+  // Once at home, keep the completed journey through arrival. If a live fix
+  // shows a late departure, show the next historical journey entirely ahead.
+  const start = late ? leg.here[1] : leg.prev[1];
+  const end = leg.staying && !late ? leg.here[0] : leg.next[0];
+  const split = late ? start : leg.staying ? end : d;
+  const route = reference || (leg.prev === leg.next && leg.here === leg.prev
+    ? { past: [], future: [], label: null }
+    : recordedRoute(a.track, start, end, split));
+  const past = mapLine(!reference && late ? [] : route.past, here, true);
+  const future = mapLine(!reference && leg.staying && !late ? [] : route.future, here);
+  const year = route.label || a.track[d]?.[2];
 
   // A next home under 50 km away, or with the same name as this one, is not a journey worth
   // pointing at (seen: a blue whale "Pacific Ocean -> Pacific Ocean, 0 km").
   // Nor is one named like the place it is in now (seen: a loggerhead's pill
   // "Pacific Ocean · 691 km" while in the Pacific Ocean).
-  const nextFar = leg.next && km(here, [leg.next[2], leg.next[3]]) >= 50 &&
+  const destination = reference ? reference.inSeason && reference.destination : [leg.next[2], leg.next[3]];
+  const nextFar = destination && (!leg.staying || late) && km(here, destination) >= 50 &&
     !(leg.here && leg.here[4] === leg.next[4]) && name(leg.next[4]) !== name(late ? leg.here[4] : a.place[d]);
-  const dest = nextFar ? [leg.next[2], leg.next[3]] : null;
+  const dest = nextFar ? destination : null;
   const arrive = leg.next ? dateOfDoy(leg.next[0], now.getUTCFullYear()) : null;
   const until = (s) => dateOfDoy((s[1] + 1) % 366, now.getUTCFullYear());
 
   const status = live
-    ? fill(t.live, { date: fmtDate(t, lastFix, true) })
-    : fill(back ? t.usualLast : t.usual, { date: fmtDate(t, dateOfDoy(d, now.getUTCFullYear()), false), year });
+    ? [fill(t.live, { date: fmtDate(t, lastFix, true) }), route.label && fill(t.rowUsual, { year })].filter(Boolean).join(" · ")
+    : fill(back ? t.usualLast : t.usual, { date: fmtDate(t, replayDate || dateOfDoy(d, now.getUTCFullYear()), false), year });
   const from = name(leg.prev[4]), to = name(leg.next[4]);
-  const journey = from === to ? to : fill(t.journey, { from, to, date: fmtDate(t, arrive, false) });
+  const journey = from === to ? to : fill(reference && !reference.destination ? t.rowJourney : t.journey,
+    { from, to, date: fmtDate(t, arrive, false) });
   const toward = dest ? fill(t.toward, { place: to, dist: fmtDist(t, km(here, dest), lang, units) }) : "";
   // The short forms for the multi view's list rows: where, and when (the date of
   // the last fix, or the year of the route used; D3).
@@ -384,8 +480,11 @@ function animalView(data, sp, a, t, lang, now, localDoy, turn, lookBack = 0, uni
     // the script as is, the way Nextbike sends its map points.
     geo: JSON.stringify({
       pos: unwrap([here], ref)[0],
-      past: unwrap(thin(past, MAX_LINE_POINTS), ref),
-      ahead: unwrap(thin(future, MAX_LINE_POINTS), ref),
+      past: past.line,
+      ahead: future.line,
+      pastBreaks: past.breaks,
+      aheadBreaks: future.breaks,
+      replayPos: live && reference?.point ? unwrap([reference.point.position], ref)[0] : undefined,
       dest: dest ? unwrap([dest], ref)[0] : null,
       // Short annual journeys (elk, mule deer) bring their own zoom, like the
       // seasonal species; the rest keep the template's zoom 3.
@@ -407,7 +506,6 @@ export function buildFull(data, { species = "all", lang = "en", now = new Date()
   const t = STRINGS[lang] || STRINGS.en;
   lang = STRINGS[lang] ? lang : "en";
   const local = new Date(now.getTime() + utcOffset * 1000);
-  const localDoy = doyOf(local);
   const slot = Math.floor(now.getTime() / 1000 / CYCLE_SECONDS);
 
   const wanted = species === "all" ? [] : [].concat(species);
@@ -435,7 +533,7 @@ export function buildFull(data, { species = "all", lang = "en", now = new Date()
   const first = (sp, lookBack, withFact) => {
     for (const a of inTurn(sp)) {
       const v = sp.seasonal ? seasonalView(sp, a, t, lang, local, own(sp), units, withFact)
-        : animalView(data, sp, a, t, lang, now, localDoy, own(sp), lookBack, units, withFact);
+        : animalView(data, sp, a, t, lang, now, local, own(sp), lookBack, units, withFact);
       if (v) return v;
     }
     return null;

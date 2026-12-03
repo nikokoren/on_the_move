@@ -26,6 +26,7 @@ Build log (2026-09-28): 702 eligible studies; 300 without a migratory species, 1
 - **Live:** newest fix no older than 14 days, and no `mortality_date` recorded in Movebank. Fixes from the death date on are dropped. Seen: two dead red kites' tags reporting from Bhutan a year after death.
 - **R14:** positions rounded to 1° for IUCN VU/EN/CR, 0.1° for NT, else 0.01°. Checked: 154,081 VU/EN entries, 0 off the 1° grid.
 - **Bad coordinates:** NaN and out-of-range values are dropped (one study has literal NaN).
+- **Edgar's 16 March 2026 fix** was excluded on 3 December 2026. A point in northeastern China sat between two daily fixes in Mexico, over 10,000 km away on each side. The catalog matches the date, Movebank individual and rounded coordinates before applying its usual short-gap interpolation. Recheck with the Edgar regression in `worker/check.mjs`.
 
 ## Known gaps
 

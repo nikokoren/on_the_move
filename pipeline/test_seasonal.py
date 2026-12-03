@@ -50,7 +50,7 @@ class SeasonalImport(unittest.TestCase):
 
     def test_rebuilding_is_deterministic_and_preserves_annual_species(self):
         generated=append_seasonal(json.loads(json.dumps(self.data)))
+        # Comparing the whole bundle also checks every existing annual species.
         self.assertEqual(generated,self.data)
-        self.assertEqual(len([s for s in generated['species'] if not s.get('seasonal')]),18)
 
 if __name__=='__main__':unittest.main()

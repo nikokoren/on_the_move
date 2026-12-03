@@ -67,6 +67,8 @@ const LAYOUT = process.env.OTM_LAYOUT || "single";
 // over one day, so the shown species and the page move.
 const DAY = process.env.OTM_DAY || "2026-09-28";
 const LANG = process.env.OTM_LANG || "en";
+// Start the slot sweep at noon UTC unless an exact slot (0–95) is requested.
+const START_SLOT = Number(process.env.OTM_START_SLOT ?? 48);
 let cases;
 if (LAYOUT === "multi") {
   const n = Number(process.env.OTM_SLOTS || 6);
@@ -123,7 +125,7 @@ for (const view of VIEWS) for (const screen of SCREENS) for (const [taxon, lang,
   // Photos from worker/photos (what the Worker serves at /photo/); OTM_PHOTO=0 renders without.
   const photoBase = process.env.OTM_PHOTO === "0" ? null : origin + "/photos/";
   const species = taxon === "*" ? (process.env.OTM_FOLLOW ? process.env.OTM_FOLLOW.split(",") : data.species.map((s) => s.taxon)) : taxon;
-  const now = new Date(Date.parse(day + "T00:00:00Z") + (12 * 4 + slot) * 900000);
+  const now = new Date(Date.parse(day + "T00:00:00Z") + (START_SLOT + slot) * 900000);
   const v = buildFull(data, { species, lang, now, photoBase, layout: LAYOUT });
   // OTM_FACT="…" puts that fact on every case (e.g. the longest one in the table).
   if (process.env.OTM_FACT) v.fact = process.env.OTM_FACT;
@@ -177,6 +179,16 @@ for (const view of VIEWS) for (const screen of SCREENS) for (const [taxon, lang,
     const inside = (b, o = vr) => b.left >= o.left - 0.5 && b.top >= o.top - 0.5 && b.right <= o.right + 0.5 && b.bottom <= o.bottom + 0.5;
     const maps = [...viewEl.querySelectorAll("[data-otm-map]")].filter(shown);
     const drawn = maps.filter((n) => n._otmMap && n._otmMap.getLayer("trmnl-dot-animal")).length;
+    const missingReplayDot = maps.filter((n) =>
+      JSON.parse(n.getAttribute("data-geo")).replayPos && !n._otmMap?.getLayer("trmnl-dot-reference")).length;
+    const offMap = maps.reduce((count, n) => {
+      if (!n._otmMap) return count;
+      const { past, ahead, pos, replayPos } = JSON.parse(n.getAttribute("data-geo"));
+      return count + [pos, ...past, ...ahead, ...(replayPos ? [replayPos] : [])].filter((point) => {
+        const { x, y } = n._otmMap.project(point);
+        return x < 0 || y < 0 || x > n.clientWidth || y > n.clientHeight;
+      }).length;
+    }, 0);
     const waiting = [...viewEl.querySelectorAll("[data-otm-waiting]")].filter(shown).length;
     // Every word on screen must be whole: no text clipped by the view or by its list.
     // Framework map labels sit underneath the opaque recipe cards; their
@@ -245,7 +257,7 @@ for (const view of VIEWS) for (const screen of SCREENS) for (const [taxon, lang,
       others.forEach((o) => { const b = r(o); if (!(b.right <= G.left || b.left >= G.right || b.bottom <= G.top || b.top >= G.bottom)) globeHits.push(`overlaps ${(o.getAttribute("data-otm-box") !== null ? "text box" : (o.textContent || o.className).trim().slice(0, 20))}`); });
     });
     return {
-      maps: maps.length, drawn, waiting, clipped, collide, listOver, overBy, multiShown, current, pageBad, shownRows, colsUsed,
+      maps: maps.length, drawn, missingReplayDot, offMap, waiting, clipped, collide, listOver, overBy, multiShown, current, pageBad, shownRows, colsUsed,
       pillNeeded, pillShown, globeWanted, globeShown: globes.length, globeHits,
       size: `${Math.round(vr.width)}x${Math.round(vr.height)}`,
       zoom: maps[0] && maps[0]._otmMap ? +maps[0]._otmMap.getZoom().toFixed(2) : null
@@ -268,6 +280,8 @@ let bad = 0;
 for (const r of rows) {
   const why = [];
   if ((r.state === "ok" && !r.maps) || r.drawn !== r.maps) why.push(`drawn ${r.drawn}/${r.maps}`);
+  if (r.missingReplayDot) why.push(`missing ${r.missingReplayDot} reference markers`);
+  if (r.offMap) why.push(`${r.offMap} route points outside the map`);
   // One map on screen, or the quadrant's two cards: never a hidden block showing too.
   const mapsWanted = r.state === "ok" ? (r.multiWanted && r.view === "quadrant" ? 2 : 1) : 0;
   if (r.maps !== mapsWanted) why.push(`${r.maps} maps on screen, wanted ${mapsWanted}`);
