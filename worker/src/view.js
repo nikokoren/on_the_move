@@ -144,6 +144,23 @@ function recordedRoute(track, start, end, split) {
   return { past, future, label: [...years].join("–") };
 }
 
+// When the arrival is missing, show the next departure only if one continuous
+// stretch reaches both seasonal ranges. Scale the endpoint tolerance to the
+// journey so the same check works for a short elk migration and a long flight.
+function upcomingRoute(track, from, to) {
+  const { future } = recordedRoute(track, from[1], to[0], from[1]);
+  const gap = future.indexOf(null);
+  const points = gap < 0 ? future : future.slice(0, gap);
+  if (points.length < 2) return null;
+  const departure = from.slice(2, 4), arrival = to.slice(2, 4);
+  const first = points[0], last = points.at(-1);
+  const distance = km(departure, arrival);
+  if (km(first, departure) > distance / 3 || km(last, arrival) > distance / 3 ||
+      km(first, last) < distance / 2) return null;
+  const label = first[2] === last[2] ? String(first[2]) : `${first[2]}–${last[2]}`;
+  return { points, label };
+}
+
 // Choose the most recent season start by month and day, then map the viewer's
 // date onto that one recorded journey. The stored segments already omit gaps.
 function referenceRoute(id, local) {
@@ -418,8 +435,12 @@ function animalView(data, sp, a, t, lang, now, local, turn, lookBack = 0, units 
     ? { past: [], future: [], label: null }
     : recordedRoute(a.track, start, end, split));
   const past = mapLine(!reference && late ? [] : route.past, here, true);
-  const future = mapLine(!reference && leg.staying && !late ? [] : route.future, here);
-  const year = route.label || a.track[d]?.[2];
+  const settled = !reference && leg.staying && !late;
+  const hasPastLine = past.line.length > (past.breaks?.length ?? 0) + 1;
+  const upcoming = settled && !hasPastLine && leg.here !== leg.next
+    ? upcomingRoute(a.track, leg.here, leg.next) : null;
+  const future = mapLine(settled ? upcoming?.points || [] : route.future, here);
+  const year = upcoming?.label || route.label || a.track[d]?.[2];
 
   // A next home under 50 km away, or with the same name as this one, is not a journey worth
   // pointing at (seen: a blue whale "Pacific Ocean -> Pacific Ocean, 0 km").

@@ -576,54 +576,54 @@
    "windows": {
     "centralEurope": {
      "autumnDeparture": {
-      "median": "10-12",
+      "median": "10-24",
       "from": "09-29",
-      "to": "10-29",
-      "n": 4
+      "to": "10-31",
+      "n": 3
      },
      "autumnArrival": {
-      "median": "11-13",
-      "from": "10-06",
-      "to": "12-19",
-      "n": 4
+      "median": "11-27",
+      "from": "10-29",
+      "to": "12-27",
+      "n": 3
      },
      "springDeparture": {
-      "median": "03-08",
-      "from": "02-10",
-      "to": "03-22",
-      "n": 4
+      "median": "02-26",
+      "from": "02-05",
+      "to": "03-19",
+      "n": 3
      },
      "springArrival": {
-      "median": "03-26",
-      "from": "03-02",
-      "to": "04-12",
-      "n": 4
+      "median": "03-27",
+      "from": "02-23",
+      "to": "04-17",
+      "n": 3
      }
     },
     "allTracked": {
      "autumnDeparture": {
       "median": "09-27",
       "from": "09-18",
-      "to": "10-04",
-      "n": 20
+      "to": "10-05",
+      "n": 19
      },
      "autumnArrival": {
-      "median": "11-03",
-      "from": "10-22",
+      "median": "11-04",
+      "from": "10-24",
       "to": "11-25",
-      "n": 20
+      "n": 19
      },
      "springDeparture": {
       "median": "03-07",
       "from": "02-26",
-      "to": "03-20",
-      "n": 20
+      "to": "03-19",
+      "n": 19
      },
      "springArrival": {
       "median": "04-03",
       "from": "03-23",
-      "to": "04-13",
-      "n": 20
+      "to": "04-14",
+      "n": 19
      }
     },
     "note": null
@@ -642,7 +642,7 @@
     {
      "en": "Lithuania",
      "de": "Litauen",
-     "animals": 3
+     "animals": 2
     }
    ],
    "winterRegion": [
@@ -657,9 +657,9 @@
      "animals": 4
     },
     {
-     "en": "Germany",
-     "de": "Deutschland",
-     "animals": 3
+     "en": "Turkmenistan",
+     "de": "Turkmenistan",
+     "animals": 2
     }
    ],
    "facts": {
@@ -986,9 +986,9 @@
     ]
    },
    "tracked": {
-    "animals": 23,
-    "migrated": 20,
-    "centralEuropeSummer": 6,
+    "animals": 22,
+    "migrated": 19,
+    "centralEuropeSummer": 5,
     "studies": [
      {
       "id": "542653863",
@@ -1004,11 +1004,6 @@
       "id": "146932094",
       "animals": 2,
       "name": "Common Crane Lithuania GPS, 2015-2016"
-     },
-     {
-      "id": "1229945587",
-      "animals": 1,
-      "name": "Common Crane 2020 (Lithuanian University of Educational Studies; LEU)"
      }
     ]
    }

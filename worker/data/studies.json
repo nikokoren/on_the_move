@@ -370,24 +370,6 @@
    ]
   },
   {
-   "studyId": 1229945587,
-   "licenseType": "CC_0",
-   "licenseTermsHash": "fdb47c260466da22e7c3497a634743f4eb01b040a650ab0ec008be3d57388396",
-   "citation": "Unpublished & ongoing study by Lithuanian University of Educational Sciences (LEU)",
-   "citationShort": "Data: Movebank, Petras Kurlavičius, CC0",
-   "ownerContact": "Petras Kurlavičius",
-   "dateAccepted": "2026-09-28",
-   "animals": [
-    {
-     "individualId": 1229967013,
-     "displayName": {
-      "en": "Common Crane 1229967013",
-      "de": "Kranich 1229967013"
-     }
-    }
-   ]
-  },
-  {
    "studyId": 1258895879,
    "licenseType": "CC_0",
    "licenseTermsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

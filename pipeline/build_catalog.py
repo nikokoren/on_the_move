@@ -37,6 +37,11 @@ EXCLUDED_MOVEBANK_FIXES = {
     # Edgar: Mexico on both adjacent days; this point is over 10,000 km away.
     ("481458", "602962568", dt.date(2026, 3, 16)): (45.63, 126.26),
 }
+# Omit isolated days from the published annual table without changing how the
+# surrounding observations are interpolated on the original timeline.
+EXCLUDED_ANNUAL_DAYS = {
+    ("1401935050", "1536792506"): (dt.date(2013, 9, 2),),  # Johannes
+}
 csv.field_size_limit(10**9)
 os.makedirs(CACHE, exist_ok=True)
 
@@ -470,6 +475,11 @@ def main():
             stats["study_geolocator_equinox_fixed"] += 1
         for iid, (i, taxon, (status, src)) in cand.items():
             tab, cover = doy_table(equinox_latitudes(fixes.get(iid, [])) if geo_only else fixes.get(iid, []))
+            for day in EXCLUDED_ANNUAL_DAYS.get((sid, iid), ()):
+                slot = day.timetuple().tm_yday - 1
+                if tab[slot] and tab[slot][2] == day.year:
+                    tab[slot] = None
+                    cover -= 1
             if cover < MIN_DOY_COVER:
                 stats["animal_cover_too_low"] += 1
                 continue
