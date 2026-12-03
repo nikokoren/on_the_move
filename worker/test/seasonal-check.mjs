@@ -34,6 +34,25 @@ check('source calendar dates survive leap years and viewer midnight', () => {
   assert.equal(run(zebra, '2026-11-17T23:30:00Z', { utcOffset: 3600 }).kind, 'seasonal');
   assert.equal(run(zebra, '2026-12-08T23:30:00Z', { utcOffset: 3600 }).state, 'seasonal');
 });
+check('mid-journey and arrival maps stay within the four published windows and use only published coordinates', () => {
+  for (const sp of data.species.filter(s => s.seasonal)) for (const a of sp.animals) {
+    const points = a.journey.points;
+    const fixture = { ...data, species: [{ ...sp, animals: [a] }] };
+    const published = new Set(points.map(p => p.slice(1, 3).join()));
+    for (const index of [Math.floor(points.length / 2), points.length - 1]) {
+      const v = buildFull(fixture, { now: new Date(`2026-${points[index][0].slice(5)}T12:00:00Z`) });
+      const g = JSON.parse(v.geo);
+      assert.deepEqual(g.pos, points[index].slice(1, 3));
+      assert.deepEqual(g.past[0], points[0].slice(1, 3));
+      assert.deepEqual(g.ahead.at(-1), points.at(-1).slice(1, 3));
+      assert.ok([...g.past, ...g.ahead, g.pos, ...(g.dest ? [g.dest] : [])].every(p => published.has(p.join())));
+      if (index === points.length - 1) {
+        assert.deepEqual(g.ahead, [g.pos]);
+        assert.equal(g.dest, null);
+      }
+    }
+  }
+});
 check('estimated dates are labelled; their original year is always visible', () => {
   // Nicole has no original fix on 6 October 2018; only this short internal gap is interpolated.
   const sp = data.species.find(s => s.taxon === turtle);

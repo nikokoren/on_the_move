@@ -163,3 +163,23 @@ Open from this round:
 - Individual facts, decided 2026-09-29: only sex, when tracking ran ("Besendert seit Juni 2023" / "von … bis …") and hatch year ("Geschlüpft 2023", or "2020 oder früher" when Movebank's latest_date_born is only an upper bound); built in `pipeline/build_individuals.py`, in the fact rotation. 44 of 52 featured animals have a record (30 with sex, 6 with hatch year); Data Repository animals have none.
 - **Done 2026-10-01 (decision R8d):** the free-text comments are curated into 8 hand-written, translated notes (`pipeline/individuals_curated.json`); nest names left out (R14).
 - Earlier note on what Movebank holds: Movebank's individual records (checked 2026-09-29 for the 15 Movebank star animals) hold, where filled: sex (11 of 15), ring number, tracking start and end, number of positions, hatch year (Kiki, 2023), and free-text comments (Kiki: "elder of 2 chicks"; the honey buzzard: found weak in Reutlingen in May 2023, cared for at the NABU centre Mössingen and released with the logger in June 2023; a bald eagle seen alive in 2013 after its tag came off). Comments are English or German free text and need curating and translating by hand. Hatch and capture coordinates exist for some and must not be shown (R14).
+
+## Migration journey display (2026-12-02)
+
+The annual Worker draws the available journey between seasonal ranges, through intermediate stops. At the destination it keeps the completed route and drops the onward line and destination callout. The day-of-year table can contain entries from different years. The Worker selects one historical journey, allows its year to roll over at New Year, and passes optional `pastBreaks` and `aheadBreaks` indices for gaps in the coordinate arrays. The Shared template fits the route and position at an integer zoom. The seasonal zebra and turtle views use their existing dated, privacy-filtered windows.
+
+August's 2 December 2026 German Flock View previously began its solid line at the 22 November stop. The Worker had classified that stop and the December winter range as the two homes. The 2006 table actually covers 4 September in the Republic of the Congo through the estimated 15 December arrival in the Central African Republic. Of 103 daily positions in that interval, 11 are source fix days, one is interpolated, and 91 are stationary holds. The first subsequent destination fix is 30 December. The European departure fragment is from 2005 and ends in Germany on 3 September. The bundled 2006 points do not establish the route from Europe, so the two fragments stay separate.
+
+Run `npm run check` in `worker/` and reproduce the render from `template/`.
+
+```sh
+NODE_USE_ENV_PROXY=1 OTM_LAYOUT=multi OTM_SLOTS=1 OTM_START_SLOT=77 OTM_DAY=2026-12-02 OTM_LANG=de OTM_SCREENS=screen--v2 node render-check.mjs /tmp/otm-august
+```
+
+### Pinned journeys pilot (2026-12-03)
+
+The Worker uses a fixed seasonal reference for Astrid, Ernest, Roberta, Hugger, Muskoka, Ottauquechee, Wilhelm and Marie. The dated points in `worker/data/reference-journeys.json` come from the retained annual bundle used for the replay prototype. Each segment has at least two consecutive dates. Adding source data to the annual table does not replace these references. Check the original chronological exports before choosing references for more animals.
+
+The viewer's local calendar date selects the reference and the day along it. A gap uses the existing rotation and look-back rules. The map keeps the completed line after arrival. If a partial reference ends, the usual annual position returns and the route stays pinned. A fresh live fix uses the solid marker while the reference position uses a small ring. Hattie's published journey windows are handled by the existing seasonal path.
+
+Run `npm run check` in `worker/` to recheck the route choices, stamps, refresh and seasonal cases. Review the TRMNL Shared tab alongside the Worker release. Merging Worker changes to `main` triggers the deployment workflow.

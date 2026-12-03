@@ -4,6 +4,7 @@
 //
 //     node worker/check.mjs
 import fs from "fs";
+import assert from "node:assert/strict";
 import { buildFull, factIndex, renderUnits, km } from "./src/view.js";
 import { STRINGS } from "./src/strings.js";
 import { PLACES } from "./src/places.js";
@@ -189,6 +190,107 @@ console.log(`multi select: ${forms.length} formats, ${parseBad.length} misparsed
   if (bad || emptyRows || Object.keys(turns).length !== available || "rows" in one || "rows" in single || lp.length) fails++;
   console.log(`multi view: ${slots} slots, ${bad} bad row sets, ${emptyRows} rows without place or when, ${Object.keys(turns).length} of ${available} in-season species shown in full, ` +
     `largest payload ${maxB} bytes; one species or single layout sends rows: ${"rows" in one || "rows" in single}; layout param ${lp.length} wrong`);
+}
+// The winter card keeps August's arrival route even when the last-position
+// estimate has moved into 2007. The incomplete 2005 trip ends in Europe.
+{
+  const species = data.species.find((s) => s.taxon === "Pernis apivorus");
+  const august = species.animals.find((a) => a.name === "August");
+  const fixture = { ...data, species: [{ ...species, animals: [august] }] };
+  const run = (date) => buildFull(fixture, { now: new Date(date + "T12:00:00Z") });
+  const early = run("2026-09-02");
+  const earlyMap = JSON.parse(early.geo);
+  assert.match(early.status, /2005$/);
+  assert.deepEqual(earlyMap.ahead.at(-1), [8.12, 53.14]);
+  const arrival = run("2026-12-15");
+  const winter = run("2027-01-03");
+  for (const card of [arrival, winter]) {
+    const g = JSON.parse(card.geo);
+    assert.match(card.status, /2006$/);
+    assert.deepEqual(g.past[0], [18.34, 1.68]);
+    assert.deepEqual(g.past.at(-1), [21.13, 5.4]);
+    assert.deepEqual(g.ahead, [g.pos]);
+    assert.equal(g.dest, null);
+    assert.equal(card.toward, "");
+  }
+  console.log("ok   August: 2005 and 2006 routes stay separate; the winter card keeps the completed 2006 route");
+}
+{
+  const species = data.species.find((s) => s.taxon === "Cathartes aura");
+  const edgar = species.animals.find((a) => a.name === "Edgar");
+  const fixture = { ...data, species: [{ ...species, animals: [edgar] }] };
+  const march16 = buildFull(fixture, { now: new Date("2026-03-16T12:00:00Z") });
+  const enRoute = JSON.parse(march16.geo);
+  assert.deepEqual(enRoute.pos, [-106.66, 24.03]);
+  const march20 = buildFull(fixture, { now: new Date("2026-03-20T12:00:00Z") });
+  const { past } = JSON.parse(march20.geo);
+  const corrected = past.findIndex(([lng, lat]) => lng === -106.66 && lat === 24.03);
+  assert.ok(corrected > 0 && corrected < past.length - 1);
+  assert.deepEqual(past.slice(corrected - 1, corrected + 2), [
+    [-104.93, 21.45], [-106.66, 24.03], [-108.39, 26.61],
+  ]);
+  console.log("ok   Edgar: the spring route interpolates between the March 15 and 17 fixes in Mexico");
+}
+{
+  const species = data.species.find((s) => s.taxon === "Lanius collurio");
+  const wilhelm = species.animals.find((a) => a.name === "Wilhelm");
+  const fixture = { ...data, species: [{ ...species, animals: [wilhelm] }] };
+  const v = buildFull(fixture, { now: new Date("2026-04-08T12:00:00Z") });
+  const g = JSON.parse(v.geo);
+  assert.deepEqual(g.past, [[44.34, 5.24], [44.28, 2.2]]);
+  console.log("ok   Wilhelm: the spring reference starts with the first multi-day segment");
+}
+{
+  const run = (name, date, options = {}) => {
+    const species = data.species.find((s) => s.animals.some((a) => a.name === name));
+    const animal = species.animals.find((a) => a.name === name);
+    const v = buildFull({ ...data, species: [{ ...species, animals: [animal] }] },
+      { now: new Date(date + "T12:00:00Z"), ...options });
+    return { ...v, geo: v.geo ? JSON.parse(v.geo) : null };
+  };
+  const before = run("Astrid", "2026-09-06");
+  const gap = run("Astrid", "2026-09-22");
+  const after = run("Astrid", "2026-10-09", { lang: "de" });
+  const winter = run("Astrid", "2026-12-03");
+  assert.equal(gap.status, "No position for today; last known around 7 Sep. Last route from 2009");
+  assert.equal(after.status, "Um den 9. Okt. meist hier. Letzte Route von 2009");
+  for (const card of [before, gap, after, winter]) {
+    assert.deepEqual(card.geo.past[0], [15.26, 56.39]);
+    assert.deepEqual(card.geo.ahead.at(-1), [25.06, -24.44]);
+  }
+  assert.ok(before.geo.aheadBreaks.length && after.geo.pastBreaks.length);
+  assert.deepEqual(gap.geo.pos, [24.46, 49.1]);
+  assert.deepEqual(winter.geo.ahead, [winter.geo.pos]);
+  const shrikes = buildFull(data, { species: "Lanius collurio", now: new Date("2026-09-22T12:00:00Z") });
+  assert.doesNotMatch(shrikes.name, /Astrid/);
+  assert.match(shrikes.status, /^Usually here around 22 Sep/);
+
+  for (const day of ["2027-09-16", "2027-09-17", "2027-09-18"]) {
+    const card = run("Ottauquechee", day);
+    assert.match(card.status, /2025$/);
+    assert.deepEqual(card.geo.ahead.at(-1), [-73.55, 8.71]);
+    assert.equal(card.geo.dest, null);
+  }
+  assert.equal(run("Ottauquechee", "2027-09-12").state, "empty");
+  const dec31 = run("Muskoka", "2026-12-31");
+  const jan1 = run("Muskoka", "2027-01-01");
+  assert.match(dec31.status, /2025–2026$/);
+  assert.match(jan1.status, /2025–2026$/);
+  assert.deepEqual(dec31.geo.past, jan1.geo.past);
+  const live = run("Hugger", "2026-09-28");
+  assert.equal(live.status, "Last located 28 Sep 2026 · 2025 route");
+  assert.deepEqual(live.geo.pos, [-96.43, 18.35]);
+  assert.deepEqual(live.geo.replayPos, [-81.29, 43.02]);
+  console.log("ok   reference journeys: stable season, gap wording and rotation, arrival, New Year and separate live fix");
+}
+{
+  const species = data.species.find((s) => s.taxon === "Balaena mysticetus");
+  const ian = species.animals.find((a) => a.name === "Ian");
+  const fixture = { ...data, species: [{ ...species, animals: [ian] }] };
+  const v = buildFull(fixture, { now: new Date("2026-01-02T12:00:00Z") });
+  assert.match(v.status, /2013–2014$/);
+  assert.equal(JSON.parse(v.geo).pastBreaks, undefined);
+  console.log("ok   Ian: the 2013–2014 route continues across New Year");
 }
 // Late departure (seen on the owner's device 2026-09-30): the crane's live fix of
 // 29 Sep in Lithuania, a day after last year's route had moved to Poland. The leg

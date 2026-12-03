@@ -31,6 +31,12 @@ MIN_DOY_COVER = 240     # days of year with a position after gap filling (sweep 
 MAX_GAP = 7             # days interpolated across while moving
 HOLD_DAYS, HOLD_KM = 150, 300  # stationary: hold position across a gap (geolocator error ~200 km)
 ROUTE_DAYS = 21         # longer moving gaps: straight-line route estimate
+# Known bad events keyed by study, individual and UTC date. Compare the
+# position at the precision of the published track before discarding it.
+EXCLUDED_MOVEBANK_FIXES = {
+    # Edgar: Mexico on both adjacent days; this point is over 10,000 km away.
+    ("481458", "602962568", dt.date(2026, 3, 16)): (45.63, 126.26),
+}
 csv.field_size_limit(10**9)
 os.makedirs(CACHE, exist_ok=True)
 
@@ -454,6 +460,9 @@ def main():
             if iid in cand and c and e.get("visible", "true") != "false":
                 t = ts(e["timestamp"])
                 if t and t <= NOW and (iid not in died or t < died[iid]):
+                    excluded = EXCLUDED_MOVEBANK_FIXES.get((sid, iid, t.date()))
+                    if excluded and tuple(rnd(value, 0.01) for value in c) == excluded:
+                        continue
                     fixes[iid].append((t, *c))
         out = {}
         geo_only = bool(sensors.get(sid)) and sensors[sid] <= GEOLOCATOR_SENSORS

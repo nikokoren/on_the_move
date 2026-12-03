@@ -357,17 +357,29 @@ THIS SOFTWARE.
       // translation would otherwise end the string and the script with it.
       var towardEl = scope.querySelector("[data-otm-toward]");
       var toward = node.hasAttribute("data-otm-with-pill") && towardEl ? towardEl.textContent : "";
-      // Existing animals retain zoom 3; shorter seasonal journeys may provide
-      // their own zoom. Whole zoom levels only: the framework dithers fills at
-      // an integer zoom (plugins.js mapDeviceOrigin), and without that pass a
-      // 2-bit panel shows the sea white.
+      // Fallback for a position without a route. The fit below keeps the
+      // framework's integer zoom and pixel-aligned center for 1- and 2-bit maps.
       var zoom = Number(GEO.zoom) || Number(node.getAttribute("data-otm-zoom")) || 3;
+      var small = node.hasAttribute("data-otm-small");
+      var points = [GEO.pos].concat(GEO.past, GEO.ahead);
+      if (GEO.replayPos) { points.push(GEO.replayPos); }
+      var hasExtent = points.some(function (p) { return p[0] !== GEO.pos[0] || p[1] !== GEO.pos[1]; });
       var watchRan = false, anyMarks = false;
 
       TRMNLMaps.watch(el, function () {
         watchRan = true;
         // "outline" (owner, 2026-09-29): the leanest framework preset with water.
         var map = new maplibregl.Map(TRMNLMaps.options({ el: el, preset: "outline", center: GEO.pos, zoom: zoom }));
+        if (hasExtent && TRMNLMaps.fit) {
+          var pad = TRMNLPaint.px(small ? 12 : 20, { el: el });
+          var box = node.querySelector("[data-otm-box]");
+          var stamp = node.querySelector("[data-otm-stamp]");
+          TRMNLMaps.fit(map, points, {
+            padding: { left: pad, right: pad, top: pad + (stamp ? stamp.offsetHeight : 0),
+              bottom: pad + (box ? box.offsetHeight : 0) },
+            maxZoom: Number(GEO.zoom) || 5
+          });
+        }
         node._otmMap = map;
         window.__otmMaps.push(map);
         var drewLayers = false, drewMarks = false;
@@ -382,9 +394,18 @@ THIS SOFTWARE.
           var style = map.getStyle();
           if (!style || !style.layers || !style.layers.length) { return; }
           drewLayers = true;
-          var small = node.hasAttribute("data-otm-small");
-          TRMNLMaps.route(map, GEO.past, { el: el, id: "past", i: 0, n: 2, width: small ? 3 : 5 });
-          TRMNLMaps.route(map, GEO.ahead, { el: el, id: "ahead", i: 0, n: 2, width: small ? 1.5 : 2 });
+          function drawRoute(line, breaks, id, width) {
+            var start = 0;
+            (breaks || []).concat(line.length).forEach(function (end, i) {
+              TRMNLMaps.route(map, line.slice(start, end), { el: el, id: i ? id + "-" + i : id, i: 0, n: 2, width: width });
+              start = end;
+            });
+          }
+          drawRoute(GEO.past, GEO.pastBreaks, "past", small ? 3 : 5);
+          drawRoute(GEO.ahead, GEO.aheadBreaks, "ahead", small ? 1.5 : 2);
+          if (GEO.replayPos) {
+            TRMNLMaps.dot(map, GEO.replayPos, { el: el, id: "reference", i: 0, n: 2, radius: small ? 3 : 4, hollow: true });
+          }
           if (GEO.dest && onScreen(node, map, GEO.dest)) {
             TRMNLMaps.dot(map, GEO.dest, { el: el, id: "dest", i: 0, n: 2, radius: small ? 4 : 5, hollow: true });
           }
